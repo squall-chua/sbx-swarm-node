@@ -160,9 +160,14 @@ func (s *PolicyService) ListPolicy(ctx context.Context, r *sbxv1.ScopeRequest) (
 //
 // Host is required: since sbx v0.51.0 a custom secret with no destination host
 // substitutes nothing, so the daemon would accept it and it would never work.
+// Since sbx v0.55.0 the CLI refuses a value under 8 characters; checking here
+// turns that into InvalidArgument instead of an Internal error.
 func (s *PolicyService) SetSecret(ctx context.Context, r *sbxv1.SetSecretRequest) (*sbxv1.Empty, error) {
 	if r.Host == "" {
 		return nil, status.Error(codes.InvalidArgument, "host must not be empty: a custom secret with no destination host is never injected")
+	}
+	if len(r.Value) < 8 {
+		return nil, status.Error(codes.InvalidArgument, "value must be at least 8 characters")
 	}
 	name, err := s.scopeName(ctx, r.Scope)
 	if err != nil {

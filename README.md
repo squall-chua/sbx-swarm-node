@@ -274,11 +274,11 @@ stateDiagram-v2
 
 - **Go 1.25+** (see [go.mod](go.mod)).
 - For `backend: sdk` — a running **`sbx` daemon** on the same host (this code
-  targets `sbx-go-sdk v0.2.0` / daemon `v0.51.0`, api `0.49.0`). The version is no
+  targets `sbx-go-sdk v0.2.1` / daemon `v0.56.0`, api `0.61.0`). The version is no
   longer enforced: a daemon on a different version logs a warning at boot and the
   node keeps running. Older daemons are only partly compatible: the SDK now sends
   v0.51.0 flags, for example `secret set-custom --value-stdin`, so setting a secret
-  fails on them. For everything else, `backend: fake` needs no daemon.
+  fails on them. Since sbx v0.55.0 a secret value must be at least 8 characters. For everything else, `backend: fake` needs no daemon.
 - To rebuild the console: **Node.js + npm** (Nuxt 4). The repo ships a prebuilt
   `web/dist`, so this is only needed if you change the UI.
 
