@@ -39,7 +39,7 @@ func TestPolicyService_SetSecretDoesNotLeakValue(t *testing.T) {
 	ctx := context.Background()
 
 	// scope="" = node-global; no sandbox resolution needed.
-	_, err := svc.SetSecret(ctx, &sbxv1.SetSecretRequest{Scope: "", Host: "api.x", Env: "TOKEN", Value: "shh"})
+	_, err := svc.SetSecret(ctx, &sbxv1.SetSecretRequest{Scope: "", Host: "api.x", Env: "TOKEN", Value: "shh-secret"})
 	require.NoError(t, err)
 
 	resp, err := svc.ListSecrets(ctx, &sbxv1.ScopeRequest{Scope: ""})
@@ -48,7 +48,7 @@ func TestPolicyService_SetSecretDoesNotLeakValue(t *testing.T) {
 	require.Equal(t, "api.x", resp.Custom[0].Host)
 	require.Equal(t, "TOKEN", resp.Custom[0].Env)
 	// SecretMsg has no value field by design; verify env is the env name, not the secret value.
-	require.NotEqual(t, "shh", resp.Custom[0].Env)
+	require.NotEqual(t, "shh-secret", resp.Custom[0].Env)
 
 	// audit record must reference host only — never the value.
 	entries, err := a.List()
@@ -56,15 +56,30 @@ func TestPolicyService_SetSecretDoesNotLeakValue(t *testing.T) {
 	require.Len(t, entries, 1)
 	require.Equal(t, "secret.set", entries[0].Action)
 	require.Equal(t, "api.x", entries[0].Target)
-	require.NotEqual(t, "shh", entries[0].Target)
+	require.NotEqual(t, "shh-secret", entries[0].Target)
 }
 
 func TestPolicyService_SetSecretRequiresHost(t *testing.T) {
 	svc, a := buildPolicySvc(t)
 	ctx := context.Background()
 
-	_, err := svc.SetSecret(ctx, &sbxv1.SetSecretRequest{Scope: "", Host: "", Env: "TOKEN", Value: "shh"})
+	_, err := svc.SetSecret(ctx, &sbxv1.SetSecretRequest{Scope: "", Host: "", Env: "TOKEN", Value: "shh-secret"})
 	require.Equal(t, codes.InvalidArgument, status.Code(err), "a hostless custom secret must be refused: %v", err)
+
+	resp, err := svc.ListSecrets(ctx, &sbxv1.ScopeRequest{Scope: ""})
+	require.NoError(t, err)
+	require.Empty(t, resp.Custom, "a refused secret must not reach the backend")
+	entries, err := a.List()
+	require.NoError(t, err)
+	require.Empty(t, entries, "a request refused before any work writes no audit entry")
+}
+
+func TestPolicyService_SetSecretRefusesShortValue(t *testing.T) {
+	svc, a := buildPolicySvc(t)
+	ctx := context.Background()
+
+	_, err := svc.SetSecret(ctx, &sbxv1.SetSecretRequest{Scope: "", Host: "api.x", Env: "TOKEN", Value: "1234567"})
+	require.Equal(t, codes.InvalidArgument, status.Code(err), "sbx v0.55.0 refuses values under 8 characters: %v", err)
 
 	resp, err := svc.ListSecrets(ctx, &sbxv1.ScopeRequest{Scope: ""})
 	require.NoError(t, err)
@@ -123,7 +138,7 @@ func TestPolicyService_AuditActorFromGRPCPrincipal(t *testing.T) {
 
 	_, err := svc.SetPolicy(ctx, &sbxv1.SetPolicyRequest{Scope: "", Decision: "deny", Host: "evil.example"})
 	require.NoError(t, err)
-	_, err = svc.SetSecret(ctx, &sbxv1.SetSecretRequest{Scope: "", Host: "api.x", Env: "TOKEN", Value: "shh"})
+	_, err = svc.SetSecret(ctx, &sbxv1.SetSecretRequest{Scope: "", Host: "api.x", Env: "TOKEN", Value: "shh-secret"})
 	require.NoError(t, err)
 
 	entries, err := a.List()
@@ -169,7 +184,7 @@ func TestPolicyService_PerSandboxScope(t *testing.T) {
 	id := rec.ID
 
 	// (a) per-sandbox SetSecret/SetPolicy succeed (exercises Resolve).
-	_, err = svc.SetSecret(ctx, &sbxv1.SetSecretRequest{Scope: id, Host: "api.x", Env: "TOKEN", Value: "shh"})
+	_, err = svc.SetSecret(ctx, &sbxv1.SetSecretRequest{Scope: id, Host: "api.x", Env: "TOKEN", Value: "shh-secret"})
 	require.NoError(t, err)
 	_, err = svc.SetPolicy(ctx, &sbxv1.SetPolicyRequest{Scope: id, Decision: "deny", Host: "evil.example"})
 	require.NoError(t, err)
@@ -180,7 +195,7 @@ func TestPolicyService_PerSandboxScope(t *testing.T) {
 	require.Len(t, resp.Custom, 1)
 	require.Equal(t, "api.x", resp.Custom[0].Host)
 	require.Equal(t, "TOKEN", resp.Custom[0].Env)
-	require.NotEqual(t, "shh", resp.Custom[0].Env)
+	require.NotEqual(t, "shh-secret", resp.Custom[0].Env)
 
 	// (c) an unknown sandbox id resolves to NotFound (not Internal).
 	_, err = svc.ListSecrets(ctx, &sbxv1.ScopeRequest{Scope: "does-not-exist"})

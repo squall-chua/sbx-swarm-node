@@ -59,10 +59,10 @@ const strategyOptions = [
 ]
 
 // Supported provision agents. No daemon endpoint exposes this list (the sbx CLI
-// hardcodes it), so it's maintained here — source: `sbx run --help` (sbx v0.33.0).
+// hardcodes it), so it's maintained here — source: sbx-go-sdk WithAgent (sbx v0.56.0).
 const agentOptions = [
-  'claude', 'codex', 'copilot', 'cursor', 'docker-agent',
-  'droid', 'gemini', 'kiro', 'opencode', 'shell',
+  'claude', 'codex', 'copilot', 'cursor', 'devin', 'docker-agent',
+  'droid', 'kiro', 'opencode', 'shell',
 ]
 
 // ── Form state ───────────────────────────────────────────────────────────────
